@@ -1,85 +1,56 @@
-# Model Context Protocol (MCP)
-The [Model Context Protocol (MCP)](https://modelcontextprotocol.io/introduction) is an open standard introduced by Anthropic that enables AI applications to connect with external tools, data sources, and services in a standardized way. It provides a universal interface for AI models to interact with the outside world.
+# Introduction to Spring AI
+[Spring AI](https://spring.io/projects/spring-ai) is an application framework for AI engineering. Its core purpose is connecting your enterprise data and APIs with AI models.
 
-## In this module we will:
-1. Add MCP Server capabilities to an existing Java based application **(unicorn-store)**
-   - Add the MCP server configuration to application.yaml:
-     - `.spring.ai.mcp.server.protocol = "SSE"`
-     - However, use Streamable HTTP transport for Production communication. Works better for long-running operations. Compatible with existing web frameworks like Spring WebMVC.
-   - Add the Spring AI BOM to <dependencyManagement>:
-     - Spring AI BOM for dependency version management
-   - Add the MCP server starter to <dependencies>:
-   - Creating the Tools
-     - Create UnicornTools.java
-     - Register tools with MCP server via ToolCallbackProvider.
-     - Add a Tool method to create a new unicorn and a Tool method to list all unicorns.
-   - Start unicorn-store on port 8091.
-     - Create a unicorn using its REST API.
-     - `curl -N -X POST localhost:8091/api/unicorns -H "Content-Type: application/json" -d '{"name": "unicorn-classic-small", "age": "10", "type": "classic", "size": "small"}'`  
+## Key features:
+- Portable API across AI providers (Amazon Bedrock, OpenAI, Anthropic, Google, Ollama) with both synchronous and streaming support
+- Structured outputs mapping AI responses to POJOs
+- Tools/Function calling for real-time data access
+- Advisors API encapsulating recurring GenAI patterns like memory and RAG
+- Vector store integration for semantic search
+- Observability for AI operations
+- Spring Boot auto-configuration and starters
 
-2. Add MCP Client capabilities to the AI Agent **(unicorn-assistant)**
-   - **Before adding any MCP client capabilities to AI Assistant. Let's ask what Unicorns are available on port 8090.**
-   - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt" : "What unicorns are available?", "username": "user1"}'`
-   - The AI Agent cannot access the Unicorn Store data because it's not connected to the MCP server
-   - **Now checkout MCP branch.**
-     - Add [Spring AI MCP Client starter](https://docs.spring.io/spring-ai/reference/api/mcp/mcp-client-boot-starter-docs.html) dependency. This will also provide auto configuration of MCP Client capabilities.
-     - Management of multiple client instances.
-     - Support for multiple named transports (STDIO, Http/SSE and Streamable HTTP)
-   - Add the MCP client configuration:
-     - By `spring.ai.mcp.client.toolcallback.enabled=true`
-   - Update ChatService.java to register MCP tools:
-   - Update the constructor to inject ToolCallbackProvider and register it:
-   - **Now interact with the AI Agent again:**
-   - The AI Agent now retrieves unicorn data from the MCP server.
-   - Let's create a new unicorn via the AI Agent:
-     - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt" : "Please create a new fancy unicorn. The name is Spring, it is 20 years old, rather small and of type "SUPER FAST", "username": "user1"}'`
-   - Test partial parameter handling:
-     - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt" : "Please create a new shiny unicorn. The name is AI.", "username": "user1"}'`
-     - *The AI Agent might ask for missing parameters.*
-     - The model recognizes parameters from their content and assigns them correctly.
+Spring AI applies Spring ecosystem design principles - portability, modular design, and POJOs as building blocks - to the AI domain.
+
+Spring AI handles the complexity of AI model integration, letting you focus on building application logic.
+
+1. Using [Spring Initializr](https://start.spring.io/) and pull in required dependencies:
+   - javaVersion=25
+   - bootVersion=4.1.0
+   - dependencies=spring-ai-bedrock-converse,web,webflux,actuator *spring-ai-bedrock-converse for Amazon Bedrock, web for REST API, webflux for streaming, actuator for health checks and metrics*
+   - look at project structure
 
 
-# Adding Spring Security (Amazon Cognito)
-1. Currently, the AI Agent accepts requests from anyone. We will use [Amazon Cognito](https://aws.amazon.com/cognito/) to provide authentication, authorization, and user management. It integrates with Spring Security to protect API endpoints using OAuth 2.0 and JWT tokens.
-   - The authentication flow works as follows:
-     - User authenticates with Amazon Cognito and receives a JWT token
-     - User sends requests to the AI Agent with the token in the Authorization header
-     - Spring Security validates the token against Cognito
-     - The AI Agent extracts the user identity from the token for conversation tracking
-2. **Checkout security branch**
-    - Add the security configuration:
-      - By adding spring.security.oauth2.resourceserver.jwt.issuer-uri=${COGNITO_ISSUER_URI:}
-      - Cognito issuer URI for JWT validation (empty disables security for local development)
-        - When COGNITO_ISSUER_URI is set: Spring Security requires valid JWT for /invocations
-        - When COGNITO_ISSUER_URI is empty: Spring Security permits all requests (local development)
-      - Add Spring Security OAuth2 Resource Server dependency *spring-boot-starter-oauth2-resource-server*
-      - Add a new SecurityConfig.java
-      - Update InvocationController.java:
-    - Test without token (should fail with 401):
-      - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt" : "Hello"}'`
-    - **Now obtain a JWT token and test authenticated requests:**
-      - `export IDE_PASSWORD=testUser01`
-      - `USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 --no-cli-pager --query "UserPools[?Name=='unicorn-agent-user-pool'].Id | [0]" --output text)`
-      - `CLIENT_ID=$(aws cognito-idp list-user-pool-clients --user-pool-id "${USER_POOL_ID}" --no-cli-pager --query "UserPoolClients[?ClientName=='unicorn-agent-client'].ClientId | [0]" --output text)`
-      - `TOKEN=$(aws cognito-idp initiate-auth --client-id ${CLIENT_ID} --auth-flow USER_PASSWORD_AUTH --auth-parameters USERNAME=ayesha,PASSWORD=${IDE_PASSWORD} --region ${AWS_REGION} --no-cli-pager --query 'AuthenticationResult.IdToken' --output text)`
-      -  `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" -d '{"prompt": "My name is Ayesha, how are you?"}'`
-    - **Using Token find all available unicorns in the store.**
-      - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" -d '{"prompt": "What unicorns are available in the rental store?"}'`
-    - **Do a schedule pick of a unicorn**
-      - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}" -d '{"prompt": "Great, I want to schedule a pick up for Princess Cupcake."}'`
-      
+## Introduction to Amazon Bedrock
+[Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html) is a fully managed service that provides secure, enterprise-grade access to high-performing foundation models from leading AI companies, enabling you to build and scale generative AI applications.
+- Bedrock supports 100+ foundation models from industry-leading providers, including Amazon, Anthropic, DeepSeek, Moonshot AI, MiniMax, and OpenAI.
+- Access to foundation models from Anthropic, Meta, Mistral AI, and others
+- A unified API for seamless integration
+- Serverless architecture with no infrastructure management
 
-    
+## Introduction to ChatClient - Spring AI
+The [ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html) interface is the main entry point for interacting with AI models in Spring AI. It provides:
+- Unified API to switch between AI providers without code changes
+- Support for both synchronous and streaming responses
+- Fluent builder pattern for configuring prompts, system messages, and advisors
 
-More curls commands:
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: Bearer ${TOKEN}"  -d '{"prompt" : "List all Unicorns in a table"}'`
-- `curl -N -X GET localhost:8090/load` 
-- `curl -N -X POST localhost:8091/api/unicorns -H "Content-Type: application/json" -d '{"name": "unicorn-classic-small", "age": "10", "type": "classic", "size": "small"}'`
+### Key methods:
+- call() - Sends a prompt and waits for the complete response.
+- stream() - Sends a prompt and returns tokens as they arrive (faster perceived response time).
+- The ChatClient.Builder is auto-configured by Spring AI based on your application.properties settings.
 
-
-
-
-
-
-
+## Configuring Amazon Bedrock
+1. Add the configuration:
+   - spring.ai.bedrock.converse.chat.model=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+   - [Anthropic — Claude Sonnet 4](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-sonnet-4.html) for cross-region inference.
+2. Creating the ChatService
+   - ChatClient is the main interface for AI model interaction
+   - Spring AI auto-configures ChatClient.Builder with Bedrock settings
+   - stream().content() enables streaming responses
+3. Adding the REST API
+   - POST endpoint at /invocations returning plain text
+   - REST controller with CORS enabled *don't do this for production*
    
+
+## Test with REST API (in a new terminal):
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Write a short story about unicorns"}'`
