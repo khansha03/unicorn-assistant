@@ -1,30 +1,37 @@
-# Agent persona
+# Conversation memory
 
 Let's interact with the AI Agent:
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Hi, my name is Alan. Who are you?"}'`
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "My name is Alan"}'`
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "What is my name?"}'`
 
-## Note:
-- The AI Agent provides answers, but they are generic and not specific to unicorn business domain.
+### Note:
+- The AI Agent cannot remember previous messages in the conversation.
 
-## Introduction to system prompt
-A system prompt defines the AI Agent's persona, behavior, and constraints. It is sent with every request and shapes how the model responds.
+## Introduction to conversation memory
+AI models are stateless - each request is independent with no knowledge of previous interactions. To create conversational experiences, applications must manage conversation history and include it with each request.
 
-System prompts can:
-- Define the agent's role and personality
-- Set boundaries on what the agent should or shouldn't do
-- Provide context about the business domain
-- Specify response format and tone.
-- Let's add system prompt ` You are a helpful AI assistant for Unicorn Rentals, a fictional company that rents unicorns.
-        Be friendly, helpful, and concise in your responses.
-        If you don't have information, say I don't know, don't think up.`
+Spring AI provides the [MessageChatMemoryAdvisor](https://docs.spring.io/spring-ai/reference/api/chat-memory.html) to handle this automatically. It intercepts requests, retrieves conversation history, and appends it to the prompt.
 
-In Spring AI, the system prompt is configured via ChatClient.Builder.defaultSystem().
+Spring AI offers several storage options for conversation memory:
+- InMemoryChatMemoryRepository - *Development, testing or single-instance apps,  lost on restart*
+- JdbcChatMemoryRepository - *Relational databases, PostgreSQL*
+- CassandraChatMemoryRepository -  *High-scale distributed systems, like Apache Cassandra*
+- Neo4jChatMemoryRepository - *Graph-based applications, like Neo4j*
 
-## Updating the code
-- Uncomment system prompt.
-- System prompt defines the agent persona for Unicorn Rentals
-- defaultSystem() applies the prompt to all requests
+## Updating the configuration
+- Add the JDBC memory configuration and datasource
+- `spring.ai.chat.memory.repository.jdbc.initialize-schema=always`  
+  `spring.datasource.password=secret`  
+  `spring.datasource.username=postgres`  
+  `spring.datasource.url=jdbc:postgresql://localhost:5432/unicorn`
+- Adding dependencies
+- `spring-ai-starter-model-chat-memory-repository-jdbc`  
+- `postgresql`
+- Spring AI starter for JDBC-based chat memory with auto-configuration.
+- PostgreSQL JDBC driver for database connectivity
 
-## Testing the application
-- uncomment ln 21 and strat application
-- ``curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Hi, my name is Alan. Who are you?"}'``
+## Now interact with the AI Agent again
+- The AI Agent now remembers previous messages in the conversation
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "My name is Alan"}'`
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "What is my name"}'`
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: carl" -d '{"prompt": "What is my name"}'`
