@@ -52,5 +52,5 @@ The [ChatClient](https://docs.spring.io/spring-ai/reference/api/chatclient.html)
    - REST controller with CORS enabled *don't do this for production*
    
 
-## Test with REST API (in a new terminal):
+## Test with REST API:
 - `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Write a short story about unicorns"}'`
