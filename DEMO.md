@@ -1,37 +1,35 @@
-# Conversation memory
+# Knowledge Base (RAG)
 
 Let's interact with the AI Agent:
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "My name is Alan"}'`
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "What is my name?"}'`
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Do you have a rental location in Hong Kong?"}'`
+- The AI Agent doesn't have access to business-specific knowledge and relies only on its training data.
+- Stop the application
 
-### Note:
-- The AI Agent cannot remember previous messages in the conversation.
 
-## Introduction to conversation memory
-AI models are stateless - each request is independent with no knowledge of previous interactions. To create conversational experiences, applications must manage conversation history and include it with each request.
+## Introduction to RAG
+[Retrieval-Augmented Generation (RAG)](https://aws.amazon.com/what-is/retrieval-augmented-generation/) enhances AI models by grounding responses in external data sources. Instead of relying solely on training data, the model retrieves relevant information from a knowledge base before generating responses.
 
-Spring AI provides the [MessageChatMemoryAdvisor](https://docs.spring.io/spring-ai/reference/api/chat-memory.html) to handle this automatically. It intercepts requests, retrieves conversation history, and appends it to the prompt.
+The RAG flow works as follows:
 
-Spring AI offers several storage options for conversation memory:
-- InMemoryChatMemoryRepository - *Development, testing or single-instance apps,  lost on restart*
-- JdbcChatMemoryRepository - *Relational databases, PostgreSQL*
-- CassandraChatMemoryRepository -  *High-scale distributed systems, like Apache Cassandra*
-- Neo4jChatMemoryRepository - *Graph-based applications, like Neo4j*
+1. Documents are split into chunks and converted to vector [embeddings](https://aws.amazon.com/what-is/embeddings-in-machine-learning/)
+2. Embeddings are stored in a [vector database](https://aws.amazon.com/what-is/vector-databases/)
+3. When a user asks a question, it's converted to an embedding
+4. Similar document chunks are retrieved via similarity search
+5. Retrieved chunks are added to the prompt as context
+6. The model generates a response grounded in the retrieved information
 
-## Updating the configuration
-- Add the JDBC memory configuration and datasource
-- `spring.ai.chat.memory.repository.jdbc.initialize-schema=always`  
-  `spring.datasource.password=secret`  
-  `spring.datasource.username=postgres`  
-  `spring.datasource.url=jdbc:postgresql://localhost:5432/unicorn`
-- Adding dependencies
-- `spring-ai-starter-model-chat-memory-repository-jdbc`  
-- `postgresql`
-- Spring AI starter for JDBC-based chat memory with auto-configuration.
-- PostgreSQL JDBC driver for database connectivity
+Spring AI provides the [QuestionAnswerAdvisor](https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html) to handle this automatically. It intercepts requests, performs similarity search, and augments the prompt with relevant context.
 
-## Now interact with the AI Agent again
-- The AI Agent now remembers previous messages in the conversation
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "My name is Alan"}'`
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: alan" -d '{"prompt": "What is my name"}'`
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -H "Authorization: carl" -d '{"prompt": "What is my name"}'`
+For vector storage, Spring AI supports [multiple backends](https://docs.spring.io/spring-ai/reference/api/vectordbs.html)
+- PgVectorStore (PostgreSQL with pgvector extension)
+- OpenSearchVectorStore (Amazon OpenSearch)
+- RedisVectorStore
+
+## Updating the configuration and code
+- Add the RAG configuration in properties.
+- Configure Amazon Titan as the embedding model for converting text to vectors. [Amazon Titan Model](https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html)
+- Update ChatService.java to add RAG support
+- Add a document loading endpoint to InvocationController
+
+## Load business specific knowledge into the vector store:
+- `curl -X POST localhost:8090/load -H "Content-Type: text/plain" -d "Unicorn rentals have rental locations in Seoul, Tokyo, Singapore, Hong Kong, Paris, Barcelona, St. Louis, San Francisco and London."`
