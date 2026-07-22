@@ -37,8 +37,8 @@ public class ChatService {
     private final VectorStore  vectorStore;
     private final RestClient restClient;
 
-    public ChatService(ChatClient.Builder builder, DataSource dataSource, VectorStore vectorStore,
-                       @Qualifier("mcpUnicornStore") McpSyncClient mcpUnicornStore, @Qualifier("mcpUnicornScheduler") McpSyncClient mcpUnicornScheduler) {
+    public ChatService(ChatClient.Builder builder, DataSource dataSource, VectorStore vectorStore){ //,
+                       //@Qualifier("mcpUnicornStore") McpSyncClient mcpUnicornStore) {
 
         this.vectorStore = vectorStore;
         this.restClient = RestClient.builder()
@@ -62,7 +62,7 @@ public class ChatService {
                         QuestionAnswerAdvisor.builder(vectorStore).build(),
                         SimpleLoggerAdvisor.builder().build())
                 .defaultTools(new DateTimeTools(), new WeatherTools())
-                .defaultToolCallbacks(new SyncMcpToolCallbackProvider(mcpUnicornStore), new SyncMcpToolCallbackProvider(mcpUnicornScheduler))
+                //.defaultToolCallbacks(new SyncMcpToolCallbackProvider(mcpUnicornStore))
                 .build();
     }
 
@@ -73,6 +73,10 @@ public class ChatService {
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, username))
                 .stream().content();
 
+    }
+
+    public void loadDocument(String content) {
+        vectorStore.add(List.of(new Document(content)));
     }
 
     public void loadDocument(){

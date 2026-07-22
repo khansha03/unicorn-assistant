@@ -15,24 +15,14 @@ public class UnicornAssistantApplication {
 		SpringApplication.run(UnicornAssistantApplication.class, args);
 	}
 
-	@Bean
-	@Qualifier("mcpUnicornStore")
-	public McpSyncClient unicornClient(){
-		var mcp = McpClient
-				.sync(HttpClientSseClientTransport.builder("http://localhost:8091/api/unicorns").build())
-				.build();
-		mcp.initialize();
-		return mcp;
-	}
-
-	@Bean
-	@Qualifier("mcpUnicornScheduler")
-	public McpSyncClient schedulerClient(){
-		var mcp = McpClient
-				.sync(HttpClientSseClientTransport.builder("http://localhost:8092/api/schedule").build())
-				.build();
-		mcp.initialize();
-		return mcp;
-	}
+//	@Bean
+//	@Qualifier("mcpUnicornStore")
+//	public McpSyncClient unicornClient(){
+//		var mcp = McpClient
+//				.sync(HttpClientSseClientTransport.builder("http://localhost:8091/api/unicorns").build())
+//				.build();
+//		mcp.initialize();
+//		return mcp;
+//	}
 
 }
