@@ -1,35 +1,33 @@
 # Knowledge Base (RAG)
 
 Let's interact with the AI Agent:
-- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "Do you have a rental location in Hong Kong?"}'`
-- The AI Agent doesn't have access to business-specific knowledge and relies only on its training data.
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "What is the weather tomorrow in Hong Kong?"}'`
+- The AI Agent cannot access real-time information like weather or current date.
 - Stop the application
 
 
-## Introduction to RAG
-[Retrieval-Augmented Generation (RAG)](https://aws.amazon.com/what-is/retrieval-augmented-generation/) enhances AI models by grounding responses in external data sources. Instead of relying solely on training data, the model retrieves relevant information from a knowledge base before generating responses.
+## Introduction to tool calling
+[Tool calling](https://docs.spring.io/spring-ai/reference/api/tools.html) (also known as function calling) allows AI models to interact with external APIs and services. Instead of relying solely on training data, the model can invoke tools to retrieve current information or perform actions.
 
-The RAG flow works as follows:
+Tool calling can be used for like:
+- Retrieving real-time data (weather, stock prices, database queries)
+- Performing actions (sending emails, creating records, triggering workflows)
+- Accessing external systems (APIs, file systems, web services)
 
-1. Documents are split into chunks and converted to vector [embeddings](https://aws.amazon.com/what-is/embeddings-in-machine-learning/)
-2. Embeddings are stored in a [vector database](https://aws.amazon.com/what-is/vector-databases/)
-3. When a user asks a question, it's converted to an embedding
-4. Similar document chunks are retrieved via similarity search
-5. Retrieved chunks are added to the prompt as context
-6. The model generates a response grounded in the retrieved information
+The flow works as follows:
+1. User sends a prompt to the AI Agent
+2. The model analyzes the prompt and decides which tools to call
+3. The model generates tool call requests with parameters
+4. Spring AI executes the tools and returns results
+5. The model uses the results to generate the final response
+   
+Spring AI provides the [@Tool](https://docs.spring.io/spring-ai/reference/api/tools.html#_declarative_specification_tool) annotation to define tools. The description helps the model understand when to use each tool.
 
-Spring AI provides the [QuestionAnswerAdvisor](https://docs.spring.io/spring-ai/reference/api/retrieval-augmented-generation.html) to handle this automatically. It intercepts requests, performs similarity search, and augments the prompt with relevant context.
+## Creating the tools in Java code.
+- Create DateTimeTools.java
+- Create WeatherTools.java
+- Register tools with the ChatClient
 
-For vector storage, Spring AI supports [multiple backends](https://docs.spring.io/spring-ai/reference/api/vectordbs.html)
-- PgVectorStore (PostgreSQL with pgvector extension)
-- OpenSearchVectorStore (Amazon OpenSearch)
-- RedisVectorStore
+## Test with Tools
+- `curl -N -X POST localhost:8090/invocations -H "Content-Type: application/json" -d '{"prompt": "What is the weather tomorrow in Hong Kong?"}'`
 
-## Updating the configuration and code
-- Add the RAG configuration in properties.
-- Configure Amazon Titan as the embedding model for converting text to vectors. [Amazon Titan Model](https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html)
-- Update ChatService.java to add RAG support
-- Add a document loading endpoint to InvocationController
-
-## Load business specific knowledge into the vector store:
-- `curl -X POST localhost:8090/load -H "Content-Type: text/plain" -d "Unicorn rentals have rental locations in Seoul, Tokyo, Singapore, Hong Kong, Paris, Barcelona, St. Louis, San Francisco and London."`

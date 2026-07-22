@@ -1,5 +1,7 @@
 package com.example.unicorn_assistant.service;
 
+import com.example.unicorn_assistant.tool.DateTimeTools;
+import com.example.unicorn_assistant.tool.WeatherTools;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -25,10 +27,8 @@ public class ChatService {
             """;
 
     private final ChatClient chatClient;
-    //  Inject VectorStore (auto-configured as PgVector)
     private final VectorStore vectorStore;
 
-    // Add VectorStore reference for document loading
     public ChatService(ChatClient.Builder builder , DataSource dataSource, VectorStore vectorStore) {
 
         this.vectorStore = vectorStore;
@@ -47,8 +47,9 @@ public class ChatService {
                 .defaultSystem(DEFAULT_SYSTEM_PROMPT)
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),
-                        // Add RAG advisor to the client
                         QuestionAnswerAdvisor.builder(vectorStore).build())
+                // Register tools with the ChatClient
+//                .defaultTools(new DateTimeTools(), new WeatherTools())
                 .build();
     }
 
@@ -60,7 +61,6 @@ public class ChatService {
                 .stream().content();
     }
 
-    // Method to load documents into the vector store
     public void loadDocument(String content) {
         vectorStore.add(List.of(new Document(content)));
     }
